@@ -14,6 +14,7 @@ final class Menus {
     private final AxesOfEvil a; private final Ui ui; private final Save save;
     int tab; int binding = -1; // which key is waiting to be set
     private int mapGrip; private Sweep[] maps;
+    private int page; private Night lastCardOf; private Card lastCard;
     private float yourPop, theirPop; private int lastYou, lastThem;
     private final Color v = new Color();
 
@@ -24,7 +25,7 @@ final class Menus {
         ui.sideways = modal != null || (a.screen == AxesOfEvil.Screen.PLAY && a.g.phase == League.Phase.BAR && !a.paused);
         ui.begin(modal != null ? modal : a.screen + (a.screen == AxesOfEvil.Screen.PLAY ? a.paused ? "paused" : a.g.phase.name() : a.screen == AxesOfEvil.Screen.SETTINGS ? "" + tab : ""), dt);
         ui.active = modal == null;
-        switch (a.screen) { case TITLE -> title(); case SETTINGS -> settings(); case MAP -> map(); case PLAY -> play(dt); }
+        switch (a.screen) { case TITLE -> title(); case SETTINGS -> settings(); case MAP -> map(); case HOW -> how(); case NIGHTS -> nights(); case PLAY -> play(dt); }
         if (modal != null) { ui.active = true; modal(); }
         ui.end();
     }
@@ -33,16 +34,20 @@ final class Menus {
     private void title() {
         float x = ui.W - 704; ui.shade(ui.W * .38f, ui.W * .28f, 0, .88f); ui.rect(ui.W * .66f, 0, ui.W * .34f + 1, ui.H, BG, .88f);
         ui.text(F.A136, "AXES", x, 122, TEXT, Align.left); ui.text(F.A136, "OF EVIL", x, 274, TEXT, Align.left);
-        if (ui.button("night", "League night", x, 456, 608, 88, Ui.Style.HERO)) a.startNight();
-        if (ui.button("practice", "Practice lane", x, 552, 608, 64, Ui.Style.LIST)) a.startPractice();
-        if (ui.button("map", "Phase map", x, 648, 608, 64, Ui.Style.LIST)) a.go(AxesOfEvil.Screen.MAP);
-        if (ui.button("settings", "Settings", x, 720, 608, 64, Ui.Style.LIST)) a.go(AxesOfEvil.Screen.SETTINGS);
-        if (ui.button("quit", "Quit", x, 816, 608, 64, Ui.Style.QUIET) || ui.back) a.ask(AxesOfEvil.Modal.QUIT);
-        if (save.nights > 0) {
+        if (ui.button("night", "League night", x, 456, 608, 88, Ui.Style.HERO)) a.first(a::startNight);
+        if (ui.button("practice", "Practice lane", x, 552, 608, 60, Ui.Style.LIST)) a.first(a::startPractice);
+        float y = 636;
+        if (!save.past.isEmpty()) { if (ui.button("nights", "Past night cards", x, y, 608, 60, Ui.Style.LIST)) { page = 0; a.go(AxesOfEvil.Screen.NIGHTS); } y += 64; }
+        if (ui.button("map", "Phase map", x, y, 608, 60, Ui.Style.LIST)) a.go(AxesOfEvil.Screen.MAP);
+        if (ui.button("how", "How it works", x, y + 64, 608, 60, Ui.Style.LIST)) a.go(AxesOfEvil.Screen.HOW);
+        if (ui.button("settings", "Settings", x, y + 128, 608, 60, Ui.Style.LIST)) a.go(AxesOfEvil.Screen.SETTINGS);
+        if (ui.button("quit", "Quit", x, y + 208, 608, 60, Ui.Style.QUIET) || ui.back) a.ask(AxesOfEvil.Modal.QUIT);
+        if (!save.past.isEmpty()) {
+            Night n = save.past.get(0); if (lastCardOf != n) { lastCardOf = n; lastCard = new Card(n.log(), n.axeScale()); }
             ui.panel(96, ui.H - 216, 560, 152, .92f);
-            ui.text(F.P24, "Last night", 128, ui.H - 188, MUTED, Align.left);
-            ui.text(F.A44, save.lastWins + " of 3 matches won", 128, ui.H - 154, TEXT, Align.left);
-            ui.text(F.P24, save.lastBelong > 0 ? String.format("You stood at %.1f ft. You belonged at %.1f.", save.lastStood, save.lastBelong) : "Nothing reached the board.", 128, ui.H - 96, MUTED, Align.left);
+            ui.text(F.P24, "Last night out, " + n.date(), 128, ui.H - 188, MUTED, Align.left);
+            ui.text(F.A44, n.wins() + " of 3 matches won", 128, ui.H - 154, TEXT, Align.left);
+            ui.text(F.P24, Double.isNaN(lastCard.shouldStand) ? "Nothing reached the board." : String.format("You stood at %.1f ft. You belonged at %.1f.", lastCard.avgStance, lastCard.shouldStand), 128, ui.H - 96, MUTED, Align.left);
         }
         ui.prompts("Enter", "Select", "Esc", "Quit");
     }
@@ -85,7 +90,8 @@ final class Menus {
                 save.slow = ui.slider("slow", "Throw slow motion", save.slow, x, y + 3 * h, w, h);
                 save.sway = ui.slider("sway", "Aim sway", save.sway, x, y + 4 * h, w, h);
                 save.reduceMotion = ui.toggle("motion", "Reduce motion", save.reduceMotion, x, y + 5 * h, w, h);
-                y += 6 * h;
+                save.rumble = ui.toggle("rumble", "Gamepad vibration", save.rumble, x, y + 6 * h, w, h);
+                y += 7 * h;
             }
             case 1 -> {
                 boolean full = ui.toggle("full", "Fullscreen", save.fullscreen, x, y, w, h); if (full != save.fullscreen) a.fullscreen(full);
@@ -116,7 +122,7 @@ final class Menus {
     }
     private static String[] help(String id) {
         if (id == null) return null;
-        if (id.startsWith("key")) return new String[]{"Controls", "Pick one, then press the new key. The mouse always aims and throws, and right click always changes grip."};
+        if (id.startsWith("key")) return new String[]{"Controls", "Pick one, then press the new key. The mouse always aims and throws, and right click always changes grip. Gamepad buttons are fixed."};
         return switch (id) {
             case "marker" -> new String[]{"Release marker", "Shows where to let go to hit the height you're aiming at. It assumes a normal axe. Tonight's isn't."};
             case "advice" -> new String[]{"Killshot advice", "Tells you whether calling it helps, based on your own throws. Starts after 20 of them."};
@@ -218,7 +224,7 @@ final class Menus {
         banner(aim, kill);
     }
     private String k(int i) { return Input.Keys.toString(save.keys[i]); }
-    private String keys(boolean p) { return k(0) + "/" + k(1) + " walk    " + k(3) + " grip    " + k(4) + " call    hold to swing"; }
+    private String keys(boolean p) { if (a.pad.active) return "D-pad walk    X grip    Y call    hold A to swing" + (p ? "    Select new axe" : ""); return k(0) + "/" + k(1) + " walk    " + k(3) + " grip    " + k(4) + " call    hold to swing"; }
 
     private void practicePanel() {
         League g = a.g; ui.panel(96, 64, 440, 224, .80f); int n = Math.min(10, g.log.size()), stuck = 0;
@@ -228,7 +234,7 @@ final class Menus {
         for (int i = 0; i < n; i++) { League.Throw t = g.log.get(g.log.size() - n + i); ui.round(124 + i * 38, 192, 30, 10, 5, t.stuck() ? SUCCESS : DANGER, 1); }
         double m = Card.move(g.log);
         ui.text(F.P24, Double.isNaN(m) ? "I'll tell you where to stand" : Math.abs(m) < .2 ? "Stand right there" : String.format("Try %.1f ft %s", Math.abs(m), m > 0 ? "farther back" : "closer"), 124, 226, ACCENT, Align.left);
-        ui.text(F.P24, k(7) + " new axe    " + k(5) + " beer    " + k(6) + " water", 124, 258, MUTED, Align.left);
+        ui.text(F.P24, a.pad.active ? "Select new axe" : k(7) + " new axe    " + k(5) + " beer    " + k(6) + " water", 124, 258, MUTED, Align.left);
     }
 
     /** One message at the top of the lane at a time. */
@@ -261,11 +267,26 @@ final class Menus {
 
     // ---- night card ----
     private void card() {
-        League g = a.g; Card c = a.card(); ui.rect(0, 0, ui.W, ui.H, BG, .92f); float off = (ui.W - 1920) / 2;
-        ui.text(F.A64, "LEAGUE NIGHT CARD", off + 96, 70, TEXT, Align.left); ui.text(F.P26, g.wins() + " of 3 matches won with " + g.axeName, off + 96, 144, MUTED, Align.left);
+        drawCard(a.night());
+        if (ui.button("again", "Another night", 96, ui.H - 112, 320, 64, Ui.Style.SECOND)) { a.startNight(); return; }
+        if (ui.button("title", "Title", 440, ui.H - 112, 176, 64, Ui.Style.SECOND) || ui.back) a.toTitle();
+        ui.prompts("Enter", "Select", "Esc", "Title");
+    }
+    private void nights() {
+        int n = save.past.size(); drawCard(save.past.get(page));
+        ui.text(F.P26, "Night " + (n - page) + " of " + n, ui.W / 2 + 864, 86, MUTED, Align.right);
+        if (ui.button("older", "Older", 96, ui.H - 112, 176, 64, Ui.Style.SECOND) || ui.tabPrev) page = Math.min(n - 1, page + 1);
+        if (ui.button("newer", "Newer", 296, ui.H - 112, 176, 64, Ui.Style.SECOND) || ui.tabNext) page = Math.max(0, page - 1);
+        if (ui.button("back", "Back", 496, ui.H - 112, 176, 64, Ui.Style.SECOND) || ui.back) a.leaveScreen();
+        ui.prompts("Q E", "Older, newer", "Esc", "Back");
+    }
+    private void drawCard(Night g) {
+        if (lastCardOf != g) { lastCardOf = g; lastCard = new Card(g.log(), g.axeScale()); }
+        Card c = lastCard; ui.rect(0, 0, ui.W, ui.H, BG, .92f); float off = (ui.W - 1920) / 2;
+        ui.text(F.A64, "LEAGUE NIGHT CARD", off + 96, 70, TEXT, Align.left); ui.text(F.P26, g.date() + ". " + g.wins() + " of 3 matches won with " + g.axe(), off + 96, 144, MUTED, Align.left);
         // stance across, turns at impact up
         float px = off + 196, py = 208, pw = 800, ph = 380; double d0 = 99, d1 = 0;
-        for (League.Throw t : g.log) { d0 = Math.min(d0, t.dist()); d1 = Math.max(d1, t.dist()); }
+        for (League.Throw t : g.log()) { d0 = Math.min(d0, t.dist()); d1 = Math.max(d1, t.dist()); }
         if (!Double.isNaN(c.shouldStand)) { d0 = Math.min(d0, c.shouldStand); d1 = Math.max(d1, c.shouldStand); }
         d0 = Math.floor(d0 - .3); d1 = Math.ceil(d1 + .3);
         double mid = c.avgStance > 17 ? 2.25 : 1.25, lo = mid - .3, hi = mid + .3;
@@ -277,7 +298,7 @@ final class Menus {
         float ax = px + (float) ((c.avgStance - d0) / (d1 - d0)) * pw; ui.rect(ax - 1, py, 2, ph, MUTED, 1);
         if (!Double.isNaN(c.shouldStand)) ui.rect(px + (float) ((c.shouldStand - d0) / (d1 - d0)) * pw - 2, py, 4, ph, ACCENT, 1);
         ShapeRenderer s = ui.shapes();
-        for (League.Throw t : g.log) {
+        for (League.Throw t : g.log()) {
             float x = px + (float) ((t.dist() - d0) / (d1 - d0)) * pw, y = ui.H - py - (float) MathUtils.clamp((hi - t.phase()) / (hi - lo), .03, .97) * ph; ui.col(t.stuck() ? SUCCESS : DANGER, 1);
             if (t.stuck()) s.circle(x, y, 9, 20); else { s.rectLine(x - 8, y - 8, x + 8, y + 8, 5); s.rectLine(x - 8, y + 8, x + 8, y - 8, 5); }
         }
@@ -288,19 +309,47 @@ final class Menus {
         ui.text(F.P26, "Your throws belong at", x + 340, 218, MUTED, Align.left); ui.text(F.A88, Double.isNaN(c.shouldStand) ? "?" : String.format("%.1f ft", c.shouldStand), x + 340, 264, ACCENT, Align.left);
         ui.pair("Most of your sticks came from", Double.isNaN(c.cluster) ? "nowhere" : String.format("%.1f ft", c.cluster), x, 376, 728, TEXT);
         ui.pair("Stuck", c.sticks + " of " + c.throwsN, x, 418, 728, TEXT); ui.pair("Bullseyes", "" + c.bulls, x, 460, 728, TEXT); ui.pair("Killshots", c.killCalls == 0 ? "none called" : c.kills + " of " + c.killCalls + " called", x, 502, 728, TEXT);
-        Policy p = a.cardPolicy();
-        if (p.ready()) { ui.pair("Worth of a throw at the bull", String.format("%.1f points", p.evBull), x, 544, 728, TEXT); ui.pair("Worth of a called killshot", String.format("%.1f points", p.evKill), x, 586, 728, TEXT); ui.text(F.P26, p.evKill > p.evBull ? "Call every one you're given." : "Calling one early is showing off.", x, 628, ACCENT, Align.left); }
+        if (g.evBull() > 0) { ui.pair("Worth of a throw at the bull", String.format("%.1f points", g.evBull()), x, 544, 728, TEXT); ui.pair("Worth of a called killshot", String.format("%.1f points", g.evKill()), x, 586, 728, TEXT); ui.text(F.P26, g.evKill() > g.evBull() ? "Call every one you're given." : "Calling one early is showing off.", x, 628, ACCENT, Align.left); }
         for (int m = 0; m < 3; m++) {
-            float y = 688 + m * 88; ui.text(F.P26, g.rivals[m].name().replace("Dale With The Beard", "Beard Dale"), off + 96, y + 12, TEXT, Align.left); ui.text(F.P26, g.yours[m] + " - " + g.theirs[m], off + 96, y + 48, g.won[m] ? ACCENT : MUTED, Align.left);
+            float y = 688 + m * 88; ui.text(F.P26, g.rivals()[m].replace("Dale With The Beard", "Beard Dale"), off + 96, y + 12, TEXT, Align.left); ui.text(F.P26, g.yours()[m] + " - " + g.theirs()[m] + (g.yours()[m] == g.theirs()[m] ? " tiebreak" : ""), off + 96, y + 48, g.won()[m] ? ACCENT : MUTED, Align.left);
         }
-        for (League.Throw t : g.log) if (t.num() < 10) {
+        for (League.Throw t : g.log()) if (t.num() < 10) {
             float cw = 148, x0 = off + 344 + t.num() * cw, y = 688 + t.match() * 88; boolean good = t.score() >= 6;
             ui.round(x0, y, cw - 8, 80, good ? PRIMARY : SURFACE, 1); ui.rect(x0 + 4, y + 75, cw - 16, 5, t.stuck() ? SUCCESS : DANGER, 1);
             ui.text(F.B32, "" + t.score(), x0 + 12, y + 12, TEXT, Align.left); ui.text(F.P24, "" + t.running(), x0 + cw - 20, y + 14, good ? TEXT : MUTED, Align.right); ui.text(F.P24, String.format("%.2f", t.phase()), x0 + 12, y + 48, t.stuck() ? TEXT : DANGER, Align.left);
         }
-        if (ui.button("again", "Another night", 96, ui.H - 112, 320, 64, Ui.Style.SECOND)) { a.startNight(); return; }
-        if (ui.button("title", "Title", 440, ui.H - 112, 176, 64, Ui.Style.SECOND) || ui.back) a.toTitle();
-        ui.prompts("Enter", "Select", "Esc", "Title");
+    }
+
+    // ---- how it works ----
+    private void how() {
+        ui.rect(0, 0, ui.W, ui.H, BG, .93f); float o = (ui.W - 1920) / 2;
+        ui.text(F.A64, "HOW IT WORKS", o + 96, 70, TEXT, Align.left);
+        ui.text(F.P26, "The axe makes one full turn about every 11 feet. Your distance decides what reaches the wood first.", o + 96, 160, MUTED, Align.left);
+        double[] ft = {10, 12, 14}; String[] head = {"Handle first. It bounces.", "Blade first. It sticks.", "Too far round. It skids off."}, fix = {"Step back.", "Stand here.", "Step closer."};
+        for (int i = 0; i < 3; i++) {
+            float y = 224 + i * 240; Color c = i == 1 ? SUCCESS : DANGER; ui.panel(o + 96, y, 1056, 224, .95f);
+            ui.text(F.A44, (int) ft[i] + " ft", o + 128, y + 28, TEXT, Align.left);
+            float px = 165, wall = o + 1096, floor = y + 224 + 148; ui.rect(wall, y + 16, 16, 192, HANDLE, 1);
+            if (flights[i] == null) flights[i] = fly(ft[i]);
+            for (int k = 0; k < flights[i].length; k++) { float[] q = flights[i][k]; boolean end = k == flights[i].length - 1; ui.axe(wall + q[0] * px, floor - q[1] * px, q[2], 250, end ? 1 : .28f); }
+            ui.text(F.P24, head[i], o + 128, y + 176, c, Align.left); ui.text(F.B24, fix[i], o + 128 + ui.width(F.P24, head[i]) + 12, y + 176, TEXT, Align.left);
+        }
+        float x = o + 1200; ui.panel(x, 224, 624, 704, .95f); boolean p = a.pad.active;
+        String[] t = {"Find your distance", "Let go on the marker", "Read the dial", "Call a killshot"};
+        String[] s = {(p ? "D-pad" : k(0) + " and " + k(1)) + " to walk. The bar's axe turns a bit fast or slow, and it's a new one every night, so 12 ft is only a first guess.",
+            "Hold " + (p ? "A" : "the mouse button") + " to swing and let go to throw. Early lands high, late lands low. A tired arm lets go late.",
+            "After each throw it shows how the axe landed. Head in the green means it bit.",
+            "Press " + (p ? "Y" : k(4)) + " before you swing. The blue dots are worth 8, but miss and you get nothing."};
+        float y = 256; for (int i = 0; i < 4; i++) { ui.text(F.B32, t[i], x + 32, y, ACCENT, Align.left); y += 44 + ui.wrap(F.P24, s[i], x + 32, y + 44, 560, TEXT) + 34; }
+        if (ui.button("ok", "Got it", o + 96, ui.H - 124, 320, 72, Ui.Style.HERO) || ui.back) a.doneHow();
+        ui.prompts("Enter", "Got it");
+    }
+    private final float[][][] flights = new float[3][][];
+    /** A real throw at the bull from this far, caught every eighth of a turn. {x, y, degrees} */
+    private static float[][] fly(double ft) {
+        java.util.List<float[]> l = new java.util.ArrayList<>(); Axe q = new Axe().release(ft, Axe.angleFor(Axe.Board.BULL_Y, ft, false, 1), false, 1, 0, 1); double next = q.turns();
+        while (q.hit == Axe.Hit.NONE) { if (q.turns() >= next) { l.add(new float[]{(float) q.x, (float) q.y, (float) Math.toDegrees(q.theta)}); next += .125; } q.step(Axe.STEP); }
+        l.add(new float[]{(float) q.x, (float) q.y, (float) Math.toDegrees(q.theta)}); return l.toArray(new float[0][]);
     }
 
     // ---- phase map ----

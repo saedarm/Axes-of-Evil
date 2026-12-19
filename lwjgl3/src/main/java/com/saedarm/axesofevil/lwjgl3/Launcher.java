@@ -6,7 +6,7 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.saedarm.axesofevil.AxesOfEvil;
 
-/** Flags: --solo  --autoplay  --card  --open practice|pause|leave|quit|map|settings|video|audio|controls  --clean (no HUD)  --shot file.png seconds  --size 1920x1080 */
+/** Flags: --solo  --autoplay  --card  --open practice|pause|leave|quit|map|how|nights|settings|video|audio|controls  --clean (no HUD)  --shot file.png seconds  --size 1920x1080 */
 public final class Launcher {
     public static void main(String[] a) {
         AxesOfEvil g = new AxesOfEvil();
@@ -25,6 +25,7 @@ public final class Launcher {
         c.setTitle("Axes of Evil");
         c.setWindowedMode(w, h);
         c.setHdpiMode(HdpiMode.Pixels);
+        c.setWindowIcon("icon/axe128.png", "icon/axe48.png", "icon/axe32.png", "icon/axe16.png");
         c.useVsync(true);
         c.setBackBufferConfig(8, 8, 8, 8, 24, 0, 4);
         c.setWindowListener(new Lwjgl3WindowAdapter() {

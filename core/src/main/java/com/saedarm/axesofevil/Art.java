@@ -207,7 +207,7 @@ public final class Art implements Disposable {
     public void axe(Model m, double x, double y, double z, double theta) {
         ModelInstance q = next(m); q.transform.setToTranslation((float) x, (float) y, (float) z).rotateRad(Vector3.Z, (float) -theta); batch.render(q, env);
     }
-    public void person(int look, double x, double z) { ModelInstance q = next(bodies[look]); q.transform.setToTranslation((float) x, 0, (float) z); batch.render(q, env); }
+    public void person(int look, double x, double y, double z) { ModelInstance q = next(bodies[look]); q.transform.setToTranslation((float) x, (float) y, (float) z); batch.render(q, env); }
     public void at(Model m, float x, float y, float z) { ModelInstance q = next(m); q.transform.setToTranslation(x, y, z); batch.render(q, env); }
     public void end() { batch.end(); }
     @Override public void dispose() { batch.dispose(); for (Disposable d : junk) d.dispose(); }

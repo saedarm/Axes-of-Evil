@@ -31,7 +31,7 @@ final class Ui {
     private final ShapeRenderer sr = new ShapeRenderer();
     private final BitmapFont[] fonts = new BitmapFont[Theme.F.values().length];
     private final GlyphLayout gl = new GlyphLayout();
-    private final Save save; private final Sfx sfx;
+    private final Save save; private final Sfx sfx; private final Pad pad;
     private float fontScale, dt, entered, alpha = 1;
     private int items, mode; // mode: 0 nothing open, 1 shapes, 2 text
     private String screen = "", focus;
@@ -42,7 +42,7 @@ final class Ui {
     private final Vector2 mouse = new Vector2(), oldMouse = new Vector2(-1, -1);
     private boolean mouseMoved;
 
-    Ui(Save save, Sfx sfx) { this.save = save; this.sfx = sfx; }
+    Ui(Save save, Sfx sfx, Pad pad) { this.save = save; this.sfx = sfx; this.pad = pad; }
 
     void resize(int w, int h) {
         view.update(w, h, true); W = view.getWorldWidth(); H = view.getWorldHeight();
@@ -67,7 +67,7 @@ final class Ui {
         this.dt = dt; view.apply(); items = 0; mode = 0; alpha = 1; active = true;
         Gdx.gl.glEnable(GL20.GL_BLEND); Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         mouse.set(Gdx.input.getX(), Gdx.input.getY()); view.unproject(mouse); mouse.y = H - mouse.y;
-        mouseMoved = oldMouse.x >= 0 && mouse.dst2(oldMouse) > .5f; oldMouse.set(mouse);
+        mouseMoved = oldMouse.x >= 0 && mouse.dst2(oldMouse) > .5f; oldMouse.set(mouse); if (mouseMoved || click) pad.active = false;
         entered += dt; focusAge += dt;
         if (!name.equals(screen)) {
             if (focus != null) remembered.put(screen, focus);
@@ -170,6 +170,7 @@ final class Ui {
     /** Key hints along the bottom right. Pairs of key, what it does. */
     void prompts(String... p) {
         if (!active) return; // the dialog in front shows its own
+        if (pad.active) for (int i = 0; i < p.length; i += 2) p[i] = switch (p[i]) { case "Enter" -> "A"; case "Esc" -> "B"; case "Q E" -> "LB RB"; default -> p[i]; };
         float x = W - 96;
         for (int i = p.length - 2; i >= 0; i -= 2) {
             float tw = width(Theme.F.P24, p[i + 1]), kw = width(Theme.F.B24, p[i]) + 28;

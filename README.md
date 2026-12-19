@@ -8,7 +8,8 @@ A libGDX desktop axe-throwing league game. Aim matters less than where you stand
 - Before each match you pick a beer or a water.
 - You throw, then your rival throws at the next board using the same physics.
 - A tie goes to sudden death: killshots only, and from the third round the closest axe wins.
-- The night ends with the League Night Card.
+- The night ends with the League Night Card. The last 20 are kept under Past night cards.
+- The first time you play, a How it works page shows real throws from 10, 12 and 14 ft. It's on the title screen after that.
 
 ## The throw
 
@@ -84,34 +85,35 @@ Throwing harder doesn't help. Your arm is a lever, so a faster throw also spins 
 
 ## Controls
 
-| Action | Input |
-|---|---|
-| Aim | Mouse |
-| Swing and release | Hold and let go of left mouse or Space |
-| Step closer / back | W / S or arrows (Shift for small steps) |
-| Change grip | G or right mouse |
-| Call or cancel a killshot | C |
-| New axe, beer, water (practice only) | R, B, N |
-| Skip ahead | Enter or click |
-| Phase map | M |
-| Pause | Esc |
-| Fullscreen | F11 |
-| Menus | Mouse, or arrows / WASD, Enter, Esc, and Q / E for tabs |
+| Action | Mouse and keyboard | Gamepad (Xbox names) |
+|---|---|---|
+| Aim | Mouse | Left stick |
+| Swing and release | Hold and let go of left mouse or Space | Hold and let go of A or RB |
+| Step closer / back | W / S or arrows (Shift for small steps) | D-pad or right stick |
+| Change grip | G or right mouse | X |
+| Call or cancel a killshot | C | Y |
+| New axe (practice only) | R | Select |
+| Beer, water (practice only) | B, N | |
+| Skip ahead | Enter or click | A |
+| Phase map | M | Select, or the pause menu |
+| Pause | Esc | Start |
+| Fullscreen | F11 | |
+| Menus | Mouse, or arrows / WASD, Enter, Esc, Q / E for tabs | D-pad or stick, A, B, LB / RB |
 
-Every letter key except the menu ones can be changed in Settings, Controls. No gamepad yet.
+Every letter key except the menu ones can be changed in Settings, Controls. Gamepad buttons are fixed. Key hints switch to pad buttons when you touch the pad.
 
 ## UI
 
-Palette #87 Bourbon, Anton for titles and Poppins for everything else, list beside a live scene. The focused item has an axe stuck in it. The approved mockups are in `mockups/`. The Past night cards button in the main mockup isn't in the game.
+Palette #87 Bourbon, Anton for titles and Poppins for everything else, list beside a live scene. The focused item has an axe stuck in it. The approved mockups are in `mockups/`.
 
-Settings cover the release marker, killshot advice, side camera, slow motion, aim sway, reduce motion, fullscreen, VSync, screen shake, four volume sliders, mute when away, and keys. Leaving a league night mid-match counts as a loss, and your throws still go in the log.
+Settings cover the release marker, killshot advice, side camera, slow motion, aim sway, reduce motion, gamepad vibration, fullscreen, VSync, screen shake, four volume sliders, mute when away, and keys. Leaving a league night mid-match counts as a loss, and your throws still go in the log.
 
 ## Running it
 
-- **Windows:** double-click `Play Axes of Evil.bat`. It builds the first time. Needs Java 17 or newer (Android Studio's works).
+- **Windows:** double-click `Play Axes of Evil.bat`. It checks for changes and rebuilds before every launch, so pulling new code is enough. If a build fails it plays the last one that worked. Needs Java 17 or newer (Android Studio's works).
 - **Terminal:** `gradlew lwjgl3:run`
 - **One jar:** `gradlew lwjgl3:dist` makes `lwjgl3/build/libs/AxesOfEvil.jar`
-- **Flags:** `--solo`, `--autoplay`, `--card`, `--open practice|pause|leave|quit|map|settings|video|audio|controls`, `--clean` (no HUD), `--shot file.png seconds`, `--size 1920x1080`
+- **Flags:** `--solo`, `--autoplay`, `--card`, `--open practice|pause|leave|quit|map|settings|video|audio|controls|how|nights`, `--clean` (no HUD), `--shot file.png seconds`, `--size 1920x1080`
 
 ## Files (core)
 
@@ -121,13 +123,15 @@ Settings cover the release marker, killshot advice, side camera, slow motion, ai
 | `League.java` | The night: matches, stance, swing, tiredness, beer, rivals, sudden death. No libGDX, 240 Hz tick. |
 | `Policy.java` | The killshot solver. |
 | `Card.java` | Works out the distance your throws belong at. |
+| `Night.java` | A finished night, in the form that gets saved. |
 | `Sweep.java` | The phase map, for the command line and the M screen. |
 | `Bot.java`, `Sim.java` | Plays nights with no window and prints the table below. |
 | `AxesOfEvil.java` | Which screen is up, cameras, the lane, and what each event looks and sounds like. |
 | `Menus.java` | Every menu, the HUD, the night card and the phase map screen. |
 | `Ui.java`, `Theme.java` | Buttons, sliders, focus and drawing helpers. Colours and type sizes. |
+| `Pad.java` | Reads the gamepad. |
 | `Art.java` | Every model, built in code. |
-| `Sfx.java`, `Save.java` | Sound and music. Settings, keys, record, last 200 throws. |
+| `Sfx.java`, `Save.java` | Sound and music. Settings, keys, record, last 200 throws, last 20 nights. |
 
 `League` never draws or plays sound. It adds an `Event` to a list, and `AxesOfEvil.handle()` turns each one into sound, text, wood chips and camera shake.
 
@@ -155,4 +159,4 @@ Standing in the wrong place costs a good thrower 15 points a match. For these bo
 
 ## Not in this version
 
-Gamepad, online play, saved night cards.
+Online play. Gamepad support has only been tested with a simulated controller.

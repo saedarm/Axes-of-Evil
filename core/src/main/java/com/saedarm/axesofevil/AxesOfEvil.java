@@ -15,19 +15,20 @@ public final class AxesOfEvil extends ApplicationAdapter {
     public String openAt;
     public String shotFile; public float shotAt;
 
-    enum Screen { TITLE, PLAY, SETTINGS, MAP }
+    enum Screen { TITLE, PLAY, SETTINGS, MAP, HOW, NIGHTS }
     enum Modal { QUIT, LEAVE, RESET }
 
     Screen screen = Screen.TITLE; private Screen back = Screen.TITLE;
     Modal modal; boolean paused;
     private boolean cursorHidden;
+    final Pad pad = new Pad(); private Runnable afterHow;
     Save save; Sfx sfx; Ui ui; private Art art; private Menus menus;
     private PerspectiveCamera cam;
     private final Vector3 camPos = new Vector3(), camAt = new Vector3(), wantPos = new Vector3(), wantAt = new Vector3(), v3 = new Vector3();
 
-    League g; Policy policy; private Bot bot; private Card card; private Policy cardPolicy;
+    League g; Policy policy; private Bot bot; private Night night;
     final League.Input in = new League.Input();
-    private double acc; private float time, shake, freeze;
+    private double acc, walked; private float cheering; private float time, shake, freeze;
     String note = "", sub = ""; Color noteColor = Theme.TEXT; float noteAge = 99;
     private double marker; private int markerKey;
 
@@ -40,7 +41,7 @@ public final class AxesOfEvil extends ApplicationAdapter {
     @Override public void create() {
         Locale.setDefault(Locale.US);
         cam = new PerspectiveCamera(32, 1, 1); cam.near = .05f; cam.far = 40;
-        save = new Save(); sfx = new Sfx(save); art = new Art(); ui = new Ui(save, sfx); menus = new Menus(this);
+        save = new Save(); sfx = new Sfx(save); art = new Art(); ui = new Ui(save, sfx, pad); menus = new Menus(this);
         Gdx.graphics.setVSync(save.vsync);
         if (save.fullscreen && shotFile == null) Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode());
         Gdx.input.setInputProcessor(new InputAdapter() {
@@ -59,6 +60,8 @@ public final class AxesOfEvil extends ApplicationAdapter {
             case "leave" -> { startNight(); in.presses = League.BEER; g.tick(in); paused = true; ask(Modal.LEAVE); }
             case "quit" -> ask(Modal.QUIT);
             case "map" -> go(Screen.MAP);
+            case "how" -> go(Screen.HOW);
+            case "nights" -> { for (int i = 0; i < 3 && save.past.size() < 3; i++) { League q = new League(20 + i); Bot b = new Bot(i, 2.2, Bot.Stance.LINE, Bot.Kill.SOLVER, Bot.Drink.BEER); League.Input u = new League.Input(); while (q.phase != League.Phase.CARD) { b.think(q, u); q.tick(u); } save.past.add(Night.of(q, new Policy(q.log, q.rivalOdds()))); } go(Screen.NIGHTS); }
             default -> { go(Screen.SETTINGS); menus.tab = Math.max(0, java.util.List.of("settings", "video", "audio", "controls").indexOf(openAt)); }
         }
         snapCamera();
@@ -67,10 +70,13 @@ public final class AxesOfEvil extends ApplicationAdapter {
     @Override public void pause() { if (g != null && screen == Screen.PLAY && bot == null && g.phase != League.Phase.CARD && shotFile == null) { paused = true; in.hold = false; } }
 
     // ---- moving between screens ----
+    /** The first time anyone plays, explain how the axe turns before starting. */
+    void first(Runnable then) { if (save.seenHow) then.run(); else { go(Screen.HOW); afterHow = then; } }
+    void doneHow() { Runnable r = afterHow; afterHow = null; save.seenHow = true; save.flush(); leaveScreen(); if (r != null) r.run(); }
     void startNight() { start(new League(shotFile != null ? 11 : System.nanoTime())); bot = autoplay ? new Bot(3, 1.4, Bot.Stance.LEARN, Bot.Kill.SOLVER, Bot.Drink.BEER) : null; }
     void startPractice() { start(new League(shotFile != null ? 11 : System.nanoTime(), true)); say("Practice lane", "Nothing here counts. Find your distance.", Theme.TEXT); }
     private void start(League l) {
-        g = l; bot = null; card = null; policy = cardPolicy = null; ghostN = 0; mine.on = other.on = false; noteAge = 99; paused = false; markerKey = 0;
+        g = l; bot = null; night = null; policy = null; ghostN = 0; mine.on = other.on = false; noteAge = 99; paused = false; markerKey = 0;
         in.hold = false; in.presses = 0; in.move = 0; in.aimY = Axe.Board.BULL_Y; in.aimZ = 0;
         screen = Screen.PLAY; sfx.track = 1;
         snapCamera();
@@ -94,23 +100,23 @@ public final class AxesOfEvil extends ApplicationAdapter {
         save.fullscreen = on; save.flush();
         if (on) Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode()); else Gdx.graphics.setWindowedMode(1600, 900);
     }
-    /** The night card, worked out once. This is also where the night's throws go into your log. */
-    Card card() {
-        if (card == null) {
-            card = new Card(g.log, g.axeScale);
+    /** Tonight, worked out once. This is also where the night's throws go into your log and the card gets saved. */
+    Night night() {
+        if (night == null) {
             boolean real = bot == null && !jumpToCard;
-            if (real) { save.history.addAll(g.log); save.nights++; save.lastWins = g.wins(); save.lastStood = (float) card.avgStance; save.lastBelong = Double.isNaN(card.shouldStand) ? 0 : (float) card.shouldStand; save.flush(); }
-            cardPolicy = new Policy(real ? save.history : g.log, g.rivalOdds());
+            if (real) save.history.addAll(g.log);
+            night = Night.of(g, new Policy(real ? save.history : g.log, g.rivalOdds()));
+            if (real) { save.past.add(0, night); save.nights++; save.flush(); }
         }
-        return card;
+        return night;
     }
-    Policy cardPolicy() { return cardPolicy; }
 
     private boolean throwing() { return screen == Screen.PLAY && !paused && modal == null && g.phase != League.Phase.BAR && g.phase != League.Phase.RESULT && g.phase != League.Phase.CARD; }
 
     private void openPause() { paused = true; in.hold = false; in.move = 0; ui.forget(Screen.PLAY + "paused"); sfx.play("ui_open"); }
 
     private void key(int k) {
+        pad.active = false;
         if (menus.binding >= 0 && screen == Screen.SETTINGS) {
             if (k != Input.Keys.ESCAPE) { for (int i = 0; i < save.keys.length; i++) if (save.keys[i] == k) save.keys[i] = save.keys[menus.binding]; save.keys[menus.binding] = k; save.flush(); sfx.play("ui_select"); }
             menus.binding = -1; return;
@@ -124,7 +130,7 @@ public final class AxesOfEvil extends ApplicationAdapter {
             if (g.practice && g.phase == League.Phase.READY) {
                 if (k == save.keys[5]) in.presses |= League.BEER;
                 if (k == save.keys[6]) in.presses |= League.WATER;
-                if (k == save.keys[7]) { double d = g.dist; boolean two = g.two; int beers = g.beers; startPractice(); g.dist = d; g.two = two; g.beers = beers; say(g.axeName, "New axe. It turns differently.", Theme.ACCENT); }
+                if (k == save.keys[7]) newAxe();
             }
             if (k == save.keys[8]) go(Screen.MAP);
             return;
@@ -146,11 +152,12 @@ public final class AxesOfEvil extends ApplicationAdapter {
 
     @Override public void render() {
         float dt = Math.min(Gdx.graphics.getDeltaTime(), .05f);
-        time += dt; noteAge += dt; shake = Math.max(0, shake - dt * 3);
+        time += dt; noteAge += dt; shake = Math.max(0, shake - dt * 3); cheering = Math.max(0, cheering - dt);
         sfx.quiet = save.muteAway && !focusedWindow ? 0 : 1;
         sfx.update(dt);
+        pad.poll(dt); if (pad.active) padButtons();
         if (screen == Screen.PLAY && !paused && modal == null) update(dt);
-        boolean hide = throwing();
+        boolean hide = throwing() || pad.active;
         if (hide != cursorHidden) { cursorHidden = hide; Gdx.graphics.setSystemCursor(hide ? Cursor.SystemCursor.None : Cursor.SystemCursor.Arrow); }
         camera(dt);
         ScreenUtils.clear(Theme.BG, true);
@@ -162,6 +169,22 @@ public final class AxesOfEvil extends ApplicationAdapter {
             Pixmap flat = new Pixmap(p.getWidth(), p.getHeight(), Pixmap.Format.RGB888); p.setBlending(Pixmap.Blending.None); flat.setBlending(Pixmap.Blending.None); flat.drawPixmap(p, 0, 0); // drop the alpha channel
             PixmapIO.writePNG(Gdx.files.absolute(shotFile), flat, 6, true); p.dispose(); flat.dispose(); Gdx.app.exit(); shotFile = null;
         }
+    }
+    private void padButtons() {
+        if (throwing()) {
+            if (pad.start) { openPause(); return; }
+            if (pad.a) in.presses |= League.NEXT;
+            if (pad.x) in.presses |= League.GRIP;
+            if (pad.y) in.presses |= League.CALL;
+            if (pad.select) { if (g.practice) newAxe(); else go(Screen.MAP); }
+            return;
+        }
+        if (screen == Screen.PLAY && !paused && modal == null && g.phase != League.Phase.CARD && (pad.start || pad.b)) { openPause(); return; }
+        ui.up |= pad.up; ui.down |= pad.down; ui.left |= pad.left; ui.right |= pad.right; ui.tabPrev |= pad.lb; ui.tabNext |= pad.rb; ui.confirm |= pad.a; ui.back |= pad.b || (pad.start && paused && screen == Screen.PLAY);
+    }
+    private void newAxe() {
+        if (g.phase != League.Phase.READY) return;
+        double d = g.dist; boolean two = g.two; int beers = g.beers; startPractice(); g.dist = d; g.two = two; g.beers = beers; say(g.axeName, "New axe. It turns differently.", Theme.ACCENT);
     }
     /** The launcher keeps this up to date. */
     public volatile boolean focusedWindow = true;
@@ -182,7 +205,10 @@ public final class AxesOfEvil extends ApplicationAdapter {
             in.move = (dn ? 1 : 0) - (up ? 1 : 0);
             if (Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)) in.move *= .25;
             in.hold = throwing() && (Gdx.input.isButtonPressed(Input.Buttons.LEFT) || Gdx.input.isKeyPressed(save.keys[2]));
-            if (g.phase == League.Phase.READY || g.phase == League.Phase.SWING) {
+            if (pad.active) {
+                in.move = pad.walk; in.hold = throwing() && pad.holdA;
+                in.aimZ = MathUtils.clamp(in.aimZ + pad.aimX * .9 * dt, -.8, .8); in.aimY = MathUtils.clamp(in.aimY + pad.aimY * .9 * dt, .6, 2.4);
+            } else if (g.phase == League.Phase.READY || g.phase == League.Phase.SWING) {
                 Ray r = cam.getPickRay(Gdx.input.getX(), Gdx.input.getY());
                 if (r.direction.x > .01f) {
                     float k = -r.origin.x / r.direction.x;
@@ -191,6 +217,7 @@ public final class AxesOfEvil extends ApplicationAdapter {
             }
         }
         g.swayScale = save.sway;
+        if (g.phase == League.Phase.READY && Math.abs(in.move) > .05) { if ((walked += dt * Math.max(.5, Math.abs(in.move))) > .32) { walked = 0; sfx.play("step"); } }
         if (freeze > 0) { freeze -= dt; return; }
         boolean flying = g.phase == League.Phase.FLIGHT;
         acc += dt * (flying ? Math.max(.15, 1 - 1.034 * save.slow) : 1); // the throw itself plays in slow motion so you can see the turn
@@ -213,7 +240,7 @@ public final class AxesOfEvil extends ApplicationAdapter {
             case SWING -> { sfx.play("swing"); ghostN = 0; mine.on = false; }
             case RELEASE -> { sfx.play("tumble"); ghostN = 0; ghostNext = Math.ceil(g.axe.turns() * 8) / 8; }
             case STICK, BULL, KILLSHOT, KILL_MISS -> {
-                sfx.play(e.a() >= 6 ? "stick2" : "stick"); chips(e); shake = .5f; freeze = .06f;
+                if (e.a() >= 6) cheering = 1.4f; if (save.rumble) pad.rumble(e.a() >= 6 ? 260 : 110, e.a() >= 6 ? .9f : .5f); sfx.play(e.a() >= 6 ? "stick2" : "stick"); chips(e); shake = .5f; freeze = .06f;
                 String t = turns(g.axe.phase) + ", blade first";
                 if (e.type() == League.Ev.BULL) { sfx.play("bull"); sfx.play("cheer", .6f, 1); say("BULLSEYE  6", t, Theme.ACCENT); }
                 else if (e.type() == League.Ev.KILLSHOT) { sfx.play("killshot"); sfx.play("cheer"); say("KILLSHOT  8", t, Theme.ACCENT); shake = 1; }
@@ -270,6 +297,7 @@ public final class AxesOfEvil extends ApplicationAdapter {
     }
 
     // ---- camera and lane ----
+    private static final double[][] SPOTS = {{-2.3, 4.15}, {-3.5, 3.75}, {-5.9, 3.9}, {-7.1, 4.2}};
     private void cameraGoal() {
         if (g == null) { float a = MathUtils.sin(time * .12f); wantPos.set(-3.0f + a * .25f, 1.75f, -6.4f); wantAt.set(-3.15f, 1.62f, 0); return; }
         float d = (float) (g.dist * Axe.FT);
@@ -277,7 +305,7 @@ public final class AxesOfEvil extends ApplicationAdapter {
         if (side) { wantPos.set(-d * .47f, 1.6f, -(d + 1.4f) / 1.02f); wantAt.set(-d * .47f, 1.5f, 0); }
         else if (g.phase == League.Phase.SETTLE) { wantPos.set(-2.3f, 1.65f, -.75f); wantAt.set(0, 1.5f, 0); }
         else if (g.phase == League.Phase.THEIRS) { wantPos.set(-d - 1.9f, 1.95f, -.1f); wantAt.set(0, 1.45f, 1.0f); }
-        else if (g.phase == League.Phase.BAR) { wantPos.set(-6.2f, 1.6f, 1.4f); wantAt.set(-5, 1.45f, 5.5f); }
+        else if (g.phase == League.Phase.BAR) { wantPos.set(-5.6f, 1.65f, -.6f); wantAt.set(-4.8f, 1.2f, 5.5f); }
         else { wantPos.set(-d - 1.5f, 1.9f, -.45f); wantAt.set(0, 1.42f, .05f); }
     }
     private void snapCamera() { cameraGoal(); camPos.set(wantPos); camAt.set(wantAt); }
@@ -297,7 +325,7 @@ public final class AxesOfEvil extends ApplicationAdapter {
     private void rival() {
         int look = 0; for (int i = 0; i < League.CAST.length; i++) if (League.CAST[i] == g.rival()) look = i;
         double tx = -g.theirDist * Axe.FT, tz = Art.THEIR_Z;
-        art.person(look, tx - .1, tz - .2);
+        art.person(look, tx - .1, 0, tz - .2);
         boolean their = g.phase == League.Phase.THEIRS;
         if (!their || g.t < .7 && g.theirAxe.hit == Axe.Hit.NONE && !g.theirDone) {
             double swing = their ? Math.toRadians(-100 + 92 * Math.min(1, g.t / .7)) : Math.toRadians(-25), rr = Axe.lever(false, g.axeScale), s = Math.sin(swing), c = Math.cos(swing);
@@ -309,6 +337,12 @@ public final class AxesOfEvil extends ApplicationAdapter {
     private void world(float dt) {
         art.begin(cam);
         for (int i = 0; i < 26; i++) { float u = i / 25f, x = -8.5f + u * 8.4f; art.at(art.bulb, x, 3.1f - .16f * Math.abs(MathUtils.sin(u * 5 * MathUtils.PI)), -1.1f); art.at(art.bulb, x, 3.1f - .16f * Math.abs(MathUtils.sin(u * 5 * MathUtils.PI)), 3.05f); }
+        // regulars by the bar, whoever isn't throwing. They jump for a bullseye
+        for (int i = 0, spot = 0; i < League.CAST.length && spot < 4; i++) {
+            if (g != null && !g.practice && League.CAST[i] == g.rival()) continue;
+            double hop = cheering > 0 && !save.reduceMotion ? .16 * Math.abs(Math.sin((cheering + spot * .13) * 9)) * Math.min(1, cheering * 2) : 0;
+            art.person(i, SPOTS[spot][0], hop, SPOTS[spot][1]); spot++;
+        }
         if (g == null) { // one strobed throw that turns exactly one and a quarter
             Axe a = new Axe().release(12, Axe.angleFor(Axe.Board.BULL_Y, 12, false, 1), false, 1, 0, 1); double next = a.turns();
             while (a.hit == Axe.Hit.NONE) { if (a.turns() >= next) { art.axe(art.ghost, a.x, a.y, a.z, a.theta); next += .125; } a.step(Axe.STEP); }
