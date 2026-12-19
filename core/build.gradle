@@ -1,0 +1,17 @@
+apply plugin: "java-library"
+dependencies {
+    api "com.badlogicgames.gdx:gdx:$gdxVersion"
+    api "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+}
+// headless balance run: gradlew core:sim -Pruns=300
+tasks.register('sim', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.saedarm.axesofevil.Sim'
+    args = [project.findProperty('runs') ?: '300']
+}
+// headless rotation-phase map: gradlew core:sweep  (writes phase-map.csv and phase-map.png)
+tasks.register('sweep', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.saedarm.axesofevil.Sweep'
+    workingDir = rootProject.projectDir
+}

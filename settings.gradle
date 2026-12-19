@@ -1,0 +1,2 @@
+rootProject.name = 'AxesOfEvil'
+include 'core', 'lwjgl3'
