@@ -8,6 +8,20 @@ public final class Card {
     public double avgStance, cluster = Double.NaN, shouldStand = Double.NaN;
     public boolean two;
 
+    /** How far to step back (or closer, if negative) going by the last few throws with the current grip. Assumes a normal axe. */
+    public static double move(List<League.Throw> log) {
+        if (log.isEmpty()) return Double.NaN;
+        League.Throw last = log.get(log.size() - 1);
+        double sum = 0; int n = 0;
+        for (int i = log.size() - 1; i >= 0 && n < 3; i--) {
+            League.Throw t = log.get(i);
+            if (t.two() != last.two() || t.hit() == Axe.Hit.FLOOR || t.hit() == Axe.Hit.CEILING) continue;
+            if (Math.abs(t.dist() - last.dist()) > 0.3) break; // you've moved since
+            sum -= (t.tilt() - 0.1) / (2 * Math.PI) * Axe.feetPerTurn(t.two(), 1); n++;
+        }
+        return n == 0 ? Double.NaN : sum / n;
+    }
+
     public Card(List<League.Throw> log, double axeScale) {
         int n2 = 0;
         for (League.Throw t : log) if (t.two()) n2++;

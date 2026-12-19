@@ -84,8 +84,14 @@ public final class League {
     public final List<Throw> log = new ArrayList<>();
     public final List<Event> events = new ArrayList<>();
 
-    public League(long seed) {
-        this.seed = seed;
+    /** Practice: no rival, no tiredness, nothing counts. */
+    public final boolean practice;
+    public double swayScale = 1;
+
+    public League(long seed) { this(seed, false); }
+    public League(long seed, boolean practice) {
+        this.seed = seed; this.practice = practice;
+        if (practice) phase = Phase.READY;
         rnd = new Random(seed);
         axeName = AXES[rnd.nextInt(AXES.length)];
         axeScale = 0.90 + rnd.nextDouble() * 0.20;
@@ -108,7 +114,7 @@ public final class League {
     public void tick(Input in) {
         clock += DT; t += DT;
         int p = in.presses; in.presses = 0;
-        double s = SWAY + SWAY_BEER * beers;
+        double s = (SWAY + SWAY_BEER * beers) * swayScale;
         aimY = in.aimY + s * (Math.sin(clock * 1.7) * .6 + Math.sin(clock * 2.9 + 1) * .4);
         aimZ = in.aimZ + s * (Math.sin(clock * 1.3 + 2) * .6 + Math.sin(clock * 2.3) * .4);
         switch (phase) {
@@ -119,6 +125,8 @@ public final class League {
             case READY -> {
                 dist = Math.max(STANCE_MIN, Math.min(STANCE_MAX, dist + in.move * WALK * DT));
                 if ((p & GRIP) != 0) { two = !two; ev(Ev.GRIP, two ? 1 : 0, 0, 0, 0); }
+                if (practice && (p & BEER) != 0) { beers++; ev(Ev.BEER, beers, 0, 0, 0); }
+                if (practice && (p & WATER) != 0) { beers = Math.max(0, beers - 1); ev(Ev.WATER, beers, 0, 0, 0); }
                 if ((p & CALL) != 0 && sudden == 0) {
                     if (called) { called = false; ev(Ev.UNCALLED, 0, 0, 0, 0); }
                     else if (calls > 0) { called = true; ev(Ev.CALLED, calls, 0, 0, 0); }
@@ -135,7 +143,7 @@ public final class League {
                 for (int i = 0; i < Axe.SUB && axe.hit == Axe.Hit.NONE; i++) axe.step(Axe.STEP);
                 if (axe.hit != Axe.Hit.NONE) landed();
             }
-            case SETTLE -> { if (t > SETTLE || ((p & NEXT) != 0 && t > 0.3)) theirTurn(); }
+            case SETTLE -> { if (t > SETTLE || ((p & NEXT) != 0 && t > 0.3)) { if (practice) { called = false; calls = KILL_CALLS; go(Phase.READY); } else theirTurn(); } }
             case THEIRS -> {
                 if (t > 0.7) for (int i = 0; i < Axe.SUB && theirAxe.hit == Axe.Hit.NONE; i++) theirAxe.step(Axe.STEP);
                 if (theirAxe.hit != Axe.Hit.NONE && !theirDone) {
@@ -183,7 +191,7 @@ public final class League {
         }
         log.add(new Throw(match, num, dist, two, axe.phase, axe.tilt, axe.hit, s, you, kill,
                 board ? axe.bitY - throwAimY : 9, board ? axe.bitZ - throwAimZ : 9, throwLate));
-        tired = Math.min(1, tired + (two ? TIRE_2H : TIRE_1H));
+        if (!practice) tired = Math.min(1, tired + (two ? TIRE_2H : TIRE_1H));
         if (stick) ev(s == 8 ? Ev.KILLSHOT : kill ? Ev.KILL_MISS : s == 6 ? Ev.BULL : Ev.STICK, s, axe.x, axe.bitY, axe.bitZ);
         else ev(Ev.BOUNCE, axe.hit.ordinal(), axe.x, axe.y, axe.z);
         go(Phase.SETTLE);

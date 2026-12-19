@@ -14,6 +14,8 @@ public final class Sfx {
     private final float[] level = new float[2];
     private final Save save;
     public int track;
+    /** 0 while another window is in front and that setting is on. */
+    public float quiet = 1;
 
     public Sfx(Save save) {
         this.save = save;
@@ -32,14 +34,14 @@ public final class Sfx {
         try {
             Sound s = sounds.get(name);
             if (s == null) sounds.put(name, s = Gdx.audio.newSound(Gdx.files.internal("sfx/" + name + ".wav")));
-            s.play(vol * save.sound, pitch * MathUtils.random(.97f, 1.03f), 0);
+            s.play(vol * save.master * quiet * (name.startsWith("ui_") ? save.uiSound : save.sound), pitch * MathUtils.random(.97f, 1.03f), 0);
         } catch (Exception ignored) { }
     }
 
     public void update(float dt) {
         for (int i = 0; i < 2; i++) if (music[i] != null) {
             level[i] = MathUtils.lerp(level[i], i == track ? 1 : 0, Math.min(1, dt * 2));
-            music[i].setVolume(level[i] * save.music);
+            music[i].setVolume(level[i] * save.music * save.master * quiet);
         }
     }
     public void dispose() { for (Sound s : sounds.values()) s.dispose(); for (Music m : music) if (m != null) m.dispose(); }

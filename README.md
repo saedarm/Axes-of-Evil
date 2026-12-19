@@ -2,8 +2,6 @@
 
 A libGDX desktop axe-throwing league game. Aim matters less than where you stand. The axe turns about once every 11 feet, so your distance from the board decides whether the blade or the handle gets there first. From 12 feet with a normal axe it arrives after one and a quarter turns, blade first. The bar's axe is not normal, and finding out how it turns is the game.
 
-**Status:** playable start to finish with a plain text HUD. The designed menus are mockups in `mockups/`, waiting on approval. There is no settings screen yet.
-
 ## How a night works
 
 - Three matches of ten throws, each against a tougher regular.
@@ -19,7 +17,7 @@ A libGDX desktop axe-throwing league game. Aim matters less than where you stand
 3. Hold the button and your arm swings. Let go to release. Early lands high, late lands low.
 4. Watch it turn in slow motion from the side.
 
-The green marker on the swing arc shows where to let go for the height you're aiming at. It assumes a normal axe, so it gets less right as tonight's axe gets stranger and your arm gets tired. The white tick shows where the axe really left your hand last time.
+The yellow marker on the swing arc shows where to let go for the height you're aiming at. It assumes a normal axe, so it gets less right as tonight's axe gets stranger and your arm gets tired. The white tick shows where the axe really left your hand last time.
 
 | What touches the wood first | Result |
 |---|---|
@@ -29,6 +27,10 @@ The green marker on the swing arc shows where to let go for the height you're ai
 | Back of the head | Bounces |
 
 None of those results are scripted. `Axe.java` has the outline of the axe, and whichever point reaches the board first decides it.
+
+## Practice lane
+
+Same axe and physics, but there's no rival, you don't get tired, and nothing goes in your log. After each throw it tells you about how far to move. Press R for a different axe. You can also drink, to see what beer does to your hands.
 
 ## Scoring
 
@@ -86,29 +88,30 @@ Throwing harder doesn't help. Your arm is a lever, so a faster throw also spins 
 |---|---|
 | Aim | Mouse |
 | Swing and release | Hold and let go of left mouse or Space |
-| Step up / back | W / S or arrows (Shift for small steps) |
+| Step closer / back | W / S or arrows (Shift for small steps) |
 | Change grip | G or right mouse |
 | Call or cancel a killshot | C |
-| Beer / water | B / N |
+| New axe, beer, water (practice only) | R, B, N |
 | Skip ahead | Enter or click |
 | Phase map | M |
 | Pause | Esc |
-| Release marker, side camera | H, V |
-| Volume | [ and ] |
 | Fullscreen | F11 |
+| Menus | Mouse, or arrows / WASD, Enter, Esc, and Q / E for tabs |
 
-No gamepad yet.
+Every letter key except the menu ones can be changed in Settings, Controls. No gamepad yet.
 
-## UI (mockups, not built)
+## UI
 
-Palette #87 Bourbon, Anton for titles and Poppins for everything else, list beside a live scene. The focused item has an axe stuck in it. Mockups: `main`, `pause`, `settings`, `modal`, `hud`, `night_card`. The Practice lane and Past night cards buttons are ideas. Neither exists yet.
+Palette #87 Bourbon, Anton for titles and Poppins for everything else, list beside a live scene. The focused item has an axe stuck in it. The approved mockups are in `mockups/`. The Past night cards button in the main mockup isn't in the game.
+
+Settings cover the release marker, killshot advice, side camera, slow motion, aim sway, reduce motion, fullscreen, VSync, screen shake, four volume sliders, mute when away, and keys. Leaving a league night mid-match counts as a loss, and your throws still go in the log.
 
 ## Running it
 
 - **Windows:** double-click `Play Axes of Evil.bat`. It builds the first time. Needs Java 17 or newer (Android Studio's works).
 - **Terminal:** `gradlew lwjgl3:run`
 - **One jar:** `gradlew lwjgl3:dist` makes `lwjgl3/build/libs/AxesOfEvil.jar`
-- **Flags:** `--solo`, `--autoplay`, `--card`, `--map`, `--clean` (no HUD), `--shot file.png seconds`, `--size 1920x1080`
+- **Flags:** `--solo`, `--autoplay`, `--card`, `--open practice|pause|leave|quit|map|settings|video|audio|controls`, `--clean` (no HUD), `--shot file.png seconds`, `--size 1920x1080`
 
 ## Files (core)
 
@@ -120,9 +123,11 @@ Palette #87 Bourbon, Anton for titles and Poppins for everything else, list besi
 | `Card.java` | Works out the distance your throws belong at. |
 | `Sweep.java` | The phase map, for the command line and the M screen. |
 | `Bot.java`, `Sim.java` | Plays nights with no window and prints the table below. |
-| `AxesOfEvil.java` | Screens, cameras, HUD, night card. |
+| `AxesOfEvil.java` | Which screen is up, cameras, the lane, and what each event looks and sounds like. |
+| `Menus.java` | Every menu, the HUD, the night card and the phase map screen. |
+| `Ui.java`, `Theme.java` | Buttons, sliders, focus and drawing helpers. Colours and type sizes. |
 | `Art.java` | Every model, built in code. |
-| `Sfx.java`, `Save.java` | Sound and music. Settings, record, last 200 throws. |
+| `Sfx.java`, `Save.java` | Sound and music. Settings, keys, record, last 200 throws. |
 
 `League` never draws or plays sound. It adds an `Event` to a list, and `AxesOfEvil.handle()` turns each one into sound, text, wood chips and camera shake.
 
@@ -150,4 +155,4 @@ Standing in the wrong place costs a good thrower 15 points a match. For these bo
 
 ## Not in this version
 
-Designed menus, settings screen, gamepad, online play, practice lane, saved night cards.
+Gamepad, online play, saved night cards.
