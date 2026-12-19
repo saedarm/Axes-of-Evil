@@ -61,7 +61,7 @@ public final class AxesOfEvil extends ApplicationAdapter {
             case "quit" -> ask(Modal.QUIT);
             case "map" -> go(Screen.MAP);
             case "how" -> go(Screen.HOW);
-            case "nights" -> { for (int i = 0; i < 3 && save.past.size() < 3; i++) { League q = new League(20 + i); Bot b = new Bot(i, 2.2, Bot.Stance.LINE, Bot.Kill.SOLVER, Bot.Drink.BEER); League.Input u = new League.Input(); while (q.phase != League.Phase.CARD) { b.think(q, u); q.tick(u); } save.past.add(Night.of(q, new Policy(q.log, q.rivalOdds()))); } go(Screen.NIGHTS); }
+            case "nights" -> { save.locked = true; for (int i = 0; i < 3 && save.past.size() < 3; i++) { League q = new League(20 + i); Bot b = new Bot(i, 2.2, Bot.Stance.LINE, Bot.Kill.SOLVER, Bot.Drink.BEER); League.Input u = new League.Input(); while (q.phase != League.Phase.CARD) { b.think(q, u); q.tick(u); } save.past.add(Night.of(q, new Policy(q.log, q.rivalOdds()))); } go(Screen.NIGHTS); }
             default -> { go(Screen.SETTINGS); menus.tab = Math.max(0, java.util.List.of("settings", "video", "audio", "controls").indexOf(openAt)); }
         }
         snapCamera();

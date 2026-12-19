@@ -47,7 +47,11 @@ public final class Save {
         System.arraycopy(KEY_DEFAULTS, 0, keys, 0, keys.length);
     }
 
+    /** Set while sample data is loaded for screenshots, so it never reaches your real save. */
+    public boolean locked;
+
     public void flush() {
+        if (locked) return;
         while (history.size() > Policy.RECENT) history.remove(0);
         StringBuilder b = new StringBuilder();
         for (League.Throw t : history) b.append(t.stuck() ? 1 : 0).append(',').append((float) t.dy()).append(',').append((float) t.dz()).append(';');
